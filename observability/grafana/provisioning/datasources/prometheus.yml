@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# grafana/provisioning/datasources/prometheus.yml
+# Auto-provisiona el datasource de Prometheus en Grafana al arrancar.
+# Sin este archivo, habría que configurarlo manualmente en la UI.
+# ─────────────────────────────────────────────────────────────────────────────
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    # 'prometheus' = nombre del servicio en docker-compose.observability.yml
+    # DNS interno de Compose — Grafana y Prometheus están en la misma red
+    url: http://prometheus:9090
+    access: proxy
+    isDefault: true
+    editable: false

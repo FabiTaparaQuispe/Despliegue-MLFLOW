@@ -1,0 +1,61 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# observability/docker-compose.observability.yml — Overlay de observabilidad
+# Sesión 3 · Bloque 6
+#
+# Este archivo es un OVERLAY: se usa JUNTO con el compose principal de la app.
+# NO es un stack independiente — necesita el proyecto rag-api corriendo para
+# que Prometheus pueda raspar el endpoint /metrics de la API.
+#
+# USO (lanzar base + overlay juntos, misma red):
+#   docker compose \
+#     -f rag-api/docker-compose.yml \
+#     -f observability/docker-compose.observability.yml \
+#     up -d
+#
+# Grafana    → http://localhost:3000  (anónimo, sin login)
+# Prometheus → http://localhost:9090
+#
+# APAGAR (con -v también borra el volumen de chroma):
+#   docker compose \
+#     -f rag-api/docker-compose.yml \
+#     -f observability/docker-compose.observability.yml \
+#     down
+#
+# Por qué Prometheus raspa 'api:8000' y no 'localhost:8000':
+#   Todos los servicios de Compose comparten la misma red de proyecto.
+#   'api' es el nombre del servicio en docker-compose.yml → DNS interno del stack.
+#   'localhost' dentro de un contenedor apunta al contenedor mismo, no al host.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ── Prometheus — scraper de métricas ─────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rag-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      # prometheus.yml define el job de scraping: target api:8000/metrics cada 15s
+      - ${OBS_DIR}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+    # depends_on: api  ← no necesario porque el overlay hereda el proyecto
+
+  # ── Grafana — visualización de métricas ──────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rag-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # Acceso anónimo sin login para el entorno de clase.
+      # En producción: quitar estas variables y configurar auth.
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+    volumes:
+      # Provisioning automático: datasource Prometheus + dashboard precargado
+      - ${OBS_DIR}/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${OBS_DIR}/grafana-dashboard.json:/var/lib/grafana/dashboards/grafana-dashboard.json:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped

@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# session3-ci.broken.yml — WORKFLOW INTENCIONALMENTE ROTO para el ejercicio B2
+#
+# Actividad [BREAKOUT 1]: Encuentra y corrige los 6 defectos plantados.
+# NO usar este workflow en producción — es solo para el ejercicio didáctico.
+#
+# Instrucciones para el instructor:
+#   - Comparte este archivo con los estudiantes (o ponlo inline en el notebook).
+#   - Los estudiantes tienen 12 minutos para identificar los 6 defectos.
+#   - Luego comparan con session3-ci.yml (la versión correcta).
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: session3-ci-broken  # ROTO — solo para ejercicio
+
+on:
+  push:
+    # DEFECTO 3: sin paths: filter → el workflow corre en CADA push al repo,
+    # incluso cambios en session_1/, README, etc. Desperdicia minutos de CI
+    # y dificulta identificar qué build corresponde a qué cambio.
+    # FIX: agregar paths: ['modelos_en_produccion/session_3/rag-api/**', ...]
+
+# DEFECTO 1: sin permissions: packages: write
+# El job intentará hacer push a GHCR y fallará con 403 Forbidden.
+# FIX: agregar:
+#   permissions:
+#     contents: read
+#     packages: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    # DEFECTO 2: sin defaults.run.working-directory
+    # El paso `uv sync --frozen` fallará porque no encuentra pyproject.toml
+    # (está en modelos_en_produccion/session_3/rag-api/, no en la raíz).
+    # FIX: agregar:
+    #   defaults:
+    #     run:
+    #       working-directory: modelos_en_produccion/session_3/rag-api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        # DEFECTO 6: sin enable-cache: true
+        # Cada build resuelve e instala deps desde cero (~8 min).
+        # Con caché: <45 s. El mismo argumento de layer-cache de S1, ahora en CI.
+        # FIX: agregar with: { enable-cache: true }
+
+      - run: uv sync --frozen
+
+      - run: uv run ruff check .
+
+      - name: Tests
+        run: uv run pytest -q
+        env:
+          # DEFECTO 5: secret expuesto en logs
+          # `echo $GOOGLE_API_KEY` en un paso `run:` imprime la key en los logs
+          # públicos de Actions. GitGuardian detecta esto como leak.
+          # FIX: eliminar el echo. La key dummy no se debe loguear nunca.
+          GOOGLE_API_KEY: "ci-dummy-key"
+        # (Imagina que alguien puso `run: echo $GOOGLE_API_KEY` aquí arriba)
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: modelos_en_produccion/session_3/rag-api
+          push: true
+          # DEFECTO 4: etiqueta :latest en lugar de SHA
+          # :latest es mutable → no hay trazabilidad. Si el deploy falla,
+          # no sabes qué commit está corriendo. "¿Es el de esta mañana o el de ayer?"
+          # FIX: tags: ghcr.io/${{ github.repository_owner }}/rag-compliance-api:${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/rag-compliance-api:latest

@@ -1,0 +1,95 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .github/workflows/session3-ci.yml
+# Sesión 3 — CI/CD pipeline para la RAG Compliance API
+#
+# Qué hace:
+#   1. Lint con ruff
+#   2. Test con pytest (Gemini + ChromaDB mockeados — no requiere GOOGLE_API_KEY)
+#   3. Build de la imagen Docker con lockfile exacto
+#   4. Push a GHCR etiquetada por SHA (trazabilidad / inmutabilidad)
+#
+# Cuándo corre:
+#   - Push con cambios en session_3/rag-api/** o este workflow
+#   - workflow_dispatch: disparo manual desde la pestaña Actions
+#
+# CD (redeploy del Docker Compose) — se hace MANUALMENTE desde el notebook
+# o la terminal del instructor/estudiante (el runner de GitHub no alcanza tu laptop):
+#   export RAG_API_IMAGE=ghcr.io/<owner>/rag-compliance-api:<sha>
+#   docker compose pull api && docker compose up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: session3-ci
+
+on:
+  push:
+    paths:
+      - "modelos_en_produccion/session_3/rag-api/**"
+      - ".github/workflows/session3-ci.yml"
+  workflow_dispatch:
+
+# Permisos mínimos necesarios:
+#   contents: read  — para actions/checkout
+#   packages: write — para docker/build-push-action haga push a GHCR
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        # Todos los pasos `run:` se ejecutan dentro del directorio de la app.
+        # Sin esto, uv no encuentra pyproject.toml y el build context estaría mal.
+        working-directory: modelos_en_produccion/session_3/rag-api
+
+    steps:
+      # ── 1. Checkout ──────────────────────────────────────────────────────
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      # ── 2. Instalar uv con caché de paquetes ──────────────────────────────
+      # astral-sh/setup-uv cachea la resolución de deps — builds mucho más rápidos.
+      # Sin caché: ~8 min. Con caché: <45 s (el mismo argumento de layer-cache de S1,
+      # ahora en CI).
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # ── 3. Sync de dependencias (versiones exactas del lockfile) ──────────
+      - name: Sincronizar dependencias
+        run: uv sync --frozen
+
+      # ── 4. Lint con ruff ──────────────────────────────────────────────────
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      # ── 5. Tests (Gemini + ChromaDB mockeados — offline, sin key) ─────────
+      - name: Tests (pytest)
+        run: uv run pytest -q
+        env:
+          # Variable dummy para que la app no falle antes del mock.
+          # El mock en conftest.py reemplaza genai.Client antes de que se use.
+          GOOGLE_API_KEY: "ci-dummy-key-no-real-calls"
+
+      # ── 6. Login a GHCR ───────────────────────────────────────────────────
+      # Usa el GITHUB_TOKEN incorporado — no requiere PAT ni secretos adicionales.
+      - name: Login a GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── 7. Build y push de la imagen etiquetada por SHA ───────────────────
+      # Etiqueta por SHA (no :latest) → trazabilidad e inmutabilidad.
+      # SHA tag: cada commit produce una imagen única, nunca se sobreescribe.
+      - name: Build y push imagen
+        uses: docker/build-push-action@v6
+        with:
+          # El context es la ruta DESDE LA RAÍZ del repo (no working-directory)
+          context: modelos_en_produccion/session_3/rag-api
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/rag-compliance-api:${{ github.sha }}

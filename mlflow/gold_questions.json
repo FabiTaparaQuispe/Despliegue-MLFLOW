@@ -1,0 +1,32 @@
+[
+  {
+    "question": "¿Qué es una operación sospechosa según la SBS?",
+    "expected_source": "circular_B_2244_2024",
+    "notes": "Definición central de AML/LAFT — debe aparecer en circular 2244"
+  },
+  {
+    "question": "¿Cuáles son las obligaciones del oficial de cumplimiento?",
+    "expected_source": "circular_B_2244_2024",
+    "notes": "Rol y responsabilidades del oficial — circular 2244"
+  },
+  {
+    "question": "¿Qué información debe contener un Reporte de Operación Sospechosa (ROS)?",
+    "expected_source": "circular_B_2198_2022",
+    "notes": "Estructura y contenido del ROS — circular 2198"
+  },
+  {
+    "question": "¿Qué es el SPLAFT y quiénes están obligados a implementarlo?",
+    "expected_source": "circular_B_2198_2022",
+    "notes": "Sistema de Prevención del Lavado de Activos — circular 2198"
+  },
+  {
+    "question": "¿Cuáles son las señales de alerta para operaciones en efectivo?",
+    "expected_source": "circular_B_2251_2024",
+    "notes": "Red flags en efectivo — circular 2251"
+  },
+  {
+    "question": "¿Qué umbrales monetarios activan el deber de reporte a la UIF?",
+    "expected_source": "circular_B_2251_2024",
+    "notes": "Umbrales de reporte — circular 2251"
+  }
+]

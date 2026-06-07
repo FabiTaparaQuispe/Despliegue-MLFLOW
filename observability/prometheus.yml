@@ -1,0 +1,26 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# prometheus.yml — Configuración de scraping para Prometheus
+# Sesión 3 · Bloque 6
+#
+# Prometheus "raspa" (scrape) el endpoint /metrics de la API cada 15 segundos
+# y almacena las métricas en su base de datos de series de tiempo local.
+#
+# prometheus-fastapi-instrumentator expone automáticamente:
+#   http_requests_total               → RPS por ruta y método
+#   http_request_duration_seconds     → latencia (histogram con p50/p95/p99)
+#   http_requests_in_progress         → requests activos en este momento
+#
+# Grafana consulta Prometheus para renderizar paneles en tiempo real.
+# ─────────────────────────────────────────────────────────────────────────────
+
+global:
+  scrape_interval: 15s       # cada cuánto raspar todos los targets
+  evaluation_interval: 15s   # cada cuánto evaluar reglas de alertas
+
+scrape_configs:
+  - job_name: "rag-compliance-api"
+    static_configs:
+      # 'api' = nombre del servicio en docker-compose.yml
+      # DNS interno del stack de Compose — NO usar 'localhost' aquí
+      - targets: ['api:8000']  # ← reaches the host from Docker
+    metrics_path: /metrics    # endpoint expuesto por prometheus-fastapi-instrumentator

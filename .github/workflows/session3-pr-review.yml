@@ -1,0 +1,68 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .github/workflows/session3-pr-review.yml
+# Sesión 3 · Bloque 2 — AI PR Reviewer (BONUS · OPCIONAL)
+#
+# IMPORTANTE: Este workflow es completamente OPCIONAL.
+# El notebook central de la sesión NO depende de él.
+# Solo actívalo si tienes tiempo y quieres mostrar la capacidad de CI basada en IA.
+#
+# Qué hace:
+#   1. En cada PR que toca session_3/rag-api/**, extrae el diff del PR.
+#   2. Llama a Gemini con un prompt de "senior reviewer".
+#   3. Posta el resultado como comentario en el PR.
+#
+# Requisitos:
+#   - gh secret set GOOGLE_API_KEY en el repo/fork (Settings → Secrets → Actions)
+#   - El PR debe tocar archivos en modelos_en_produccion/session_3/rag-api/**
+#
+# Para activarlo en un fork:
+#   1. Copia este archivo a .github/workflows/ de tu fork.
+#   2. Configura el secreto GOOGLE_API_KEY.
+#   3. Abre un PR → el bot comentará automáticamente.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: session3-pr-review  # BONUS · OPCIONAL
+
+on:
+  pull_request:
+    paths:
+      - "modelos_en_produccion/session_3/rag-api/**"
+
+permissions:
+  contents: read
+  pull-requests: write  # necesario para comentar en el PR
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # necesario para git diff con base branch
+
+      - name: Extraer diff del PR
+        run: |
+          git diff origin/${{ github.base_ref }}...HEAD \
+            -- modelos_en_produccion/session_3/rag-api > diff.txt
+          echo "=== diff generado ==="
+          wc -l diff.txt
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Review con Gemini
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+        run: |
+          uv run --with google-genai \
+            python .github/scripts/pr_review.py diff.txt > review.md
+          echo "=== review generado ==="
+          head -20 review.md
+
+      - name: Postear comentario en el PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} \
+            --body-file review.md

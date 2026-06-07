@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# grafana/provisioning/dashboards/dashboards.yml
+# File provider: carga automáticamente los dashboards desde la carpeta /dashboards.
+# grafana-dashboard.json es el dashboard precargado de la RAG API.
+# ─────────────────────────────────────────────────────────────────────────────
+
+apiVersion: 1
+
+providers:
+  - name: "default"
+    orgId: 1
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

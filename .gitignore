@@ -1,0 +1,32 @@
+# Entornos virtuales (se regeneran con `uv sync`)
+.venv/
+venv/
+env/
+
+# Caches de Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Secretos / variables de entorno
+.env
+*.env
+
+# Estado local de MLflow (nunca en el repo)
+mlflow.db
+mlruns/
+
+# Datos generados por ChromaDB
+chroma_db/
+
+# Artifacts de evaluación
+/tmp/eval_config_*.json
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
